@@ -421,458 +421,222 @@ comfa_oa_compute <- function(input_df, output_path = NULL) {
 }
 
 # ── UI ─────────────────────────────────────────────────────────────────────────
-ui <- fluidPage(
-  
-  tags$head(
-    tags$style(HTML("
-      body {
-        background: #f6f8fb;
-        color: #243042;
-      }
+model_url <- "https://github.com/xiaoyu-li-666/COMFA-OA-model"
 
-      .container-fluid {
-        max-width: 1250px;
-      }
+comfort_bands <- data.frame(
+  minimum = c(-Inf, -192, -120, -49, 23, 94, 166),
+  vote = c("−3", "−2", "−1", "0", "+1", "+2", "+3"),
+  sensation = c("Cold", "Cool", "Slightly cool", "Neutral", "Slightly warm", "Warm", "Hot"),
+  range = c("< −192", "−192 to −121", "−120 to −50", "−49 to 22", "23 to 93", "94 to 165", "> 165"),
+  stress = c("High cold stress", "Medium cold stress", "Slight cold stress", "Thermally neutral",
+             "Slight heat stress", "Medium heat stress", "High heat stress"),
+  tone = c("cold-strong", "cold-medium", "cold-light", "neutral",
+           "heat-light", "heat-medium", "heat-strong")
+)
 
-      .app-hero {
-        background: linear-gradient(135deg, #1f6f8b, #2ca6a4);
-        color: white;
-        padding: 26px 30px;
-        border-radius: 18px;
-        margin: 22px 0 18px 0;
-        box-shadow: 0 8px 24px rgba(31, 111, 139, 0.22);
-      }
+model_link <- function(label, fragment = "") {
+  tags$a(
+    class = "model-link",
+    href = paste0(model_url, fragment),
+    target = "_blank",
+    rel = "noopener noreferrer",
+    label,
+    span(class = "link-arrow", "aria-hidden" = "true", "↗")
+  )
+}
 
-      .app-hero h1 {
-        margin: 0;
-        font-weight: 700;
-        letter-spacing: 0.2px;
-      }
+input_section <- function(title, id, illustration, ...) {
+  tags$section(
+    class = "panel-card input-card",
+    "aria-labelledby" = id,
+    div(
+      class = "input-heading",
+      h2(id = id, title),
+      tags$img(src = paste0(illustration, ".png"), class = "section-art", alt = "",
+               width = 104, height = 74)
+    ),
+    div(class = "field-grid", ...)
+  )
+}
 
-      .app-hero p {
-        margin: 8px 0 0 0;
-        font-size: 15px;
-        opacity: 0.95;
-      }
-
-      .section-card {
-        background: white;
-        border-radius: 16px;
-        padding: 18px;
-        margin-bottom: 16px;
-        border-left: 7px solid #2ca6a4;
-        box-shadow: 0 5px 18px rgba(36, 48, 66, 0.08);
-      }
-
-      .section-card.env {
-        border-left-color: #f39c12;
-      }
-
-      .section-card.body {
-        border-left-color: #8e63ce;
-      }
-
-      .section-card.activity {
-        border-left-color: #2ca6a4;
-      }
-
-      .section-card.batch {
-        border-left-color: #3b82f6;
-      }
-
-      .section-title {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 14px;
-      }
-
-      .section-icon {
-        font-size: 26px;
-        width: 42px;
-        height: 42px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 12px;
-        background: #eef6f7;
-      }
-
-      .section-title strong {
-        display: block;
-        font-size: 17px;
-      }
-
-      .section-title small {
-        display: block;
-        color: #667085;
-        margin-top: 2px;
-      }
-
-      .form-group label {
-        font-weight: 600;
-        color: #344054;
-      }
-
-      .well {
-        background: transparent;
-        border: none;
-        box-shadow: none;
-        padding: 0;
-      }
-
-      .calc-btn {
-        width: 100%;
-        border-radius: 12px;
-        font-weight: 700;
-        margin-top: 8px;
-        padding: 12px 16px;
-        border: none;
-        background: #1f6f8b;
-      }
-
-      .calc-btn:hover {
-        background: #185b72;
-      }
-
-      .result-panel {
-        background: white;
-        border-radius: 18px;
-        padding: 22px;
-        box-shadow: 0 5px 18px rgba(36, 48, 66, 0.08);
-        margin-bottom: 16px;
-      }
-
-      .result-panel h3 {
-        margin-top: 0;
-        font-weight: 700;
-      }
-
-      .metric-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 16px;
-        margin-top: 12px;
-      }
-
-      .metric-box {
-        border-radius: 16px;
-        padding: 18px;
-        background: #f8fafc;
-        border: 1px solid #e5e7eb;
-      }
-
-      .metric-box.hot {
-        background: #fff2f0;
-        border-color: #ffccc7;
-      }
-
-      .metric-box.cold {
-        background: #eff6ff;
-        border-color: #bfdbfe;
-      }
-
-      .metric-box.neutral {
-        background: #f0fdf4;
-        border-color: #bbf7d0;
-      }
-
-      .metric-box.cet {
-        background: #fff7ed;
-        border-color: #fed7aa;
-      }
-
-      .metric-label {
-        font-size: 14px;
-        font-weight: 700;
-        color: #475467;
-        margin-bottom: 6px;
-      }
-
-      .metric-value {
-        font-size: 31px;
-        font-weight: 800;
-        color: #111827;
-        line-height: 1.1;
-      }
-
-      .metric-note {
-        margin-top: 8px;
-        color: #667085;
-        font-size: 13px;
-      }
-
-      .placeholder-box {
-        padding: 22px;
-        border-radius: 14px;
-        background: #f8fafc;
-        border: 1px dashed #cbd5e1;
-        color: #64748b;
-      }
-
-      .info-box {
-        background: #eef6f7;
-        border-radius: 14px;
-        padding: 15px;
-        color: #344054;
-        line-height: 1.45;
-      }
-
-      .info-box a {
-        font-weight: 700;
-      }
-
-      .button-stack .btn {
-        width: 100%;
-        margin-bottom: 10px;
-        border-radius: 12px;
-        font-weight: 650;
-      }
-
-      .table-card {
-        background: white;
-        border-radius: 18px;
-        padding: 20px;
-        box-shadow: 0 5px 18px rgba(36, 48, 66, 0.08);
-      }
-
-      .tips-list {
-        padding-left: 18px;
-        margin-bottom: 0;
-        color: #475467;
-      }
-
-      @media (max-width: 768px) {
-        .metric-grid {
-          grid-template-columns: 1fr;
-        }
-
-        .app-hero {
-          padding: 22px;
-        }
-      }
-    "))
-  ),
-  
-  div(
-    class = "app-hero",
-    h1("🌡️ COMFA-OA Calculator"),
-    p("Estimate COMFA-OA and CET using thermal environment, activity, and body characteristics.")
-  ),
-  
-  tabsetPanel(
-    id = "main_tabs",
-    type = "tabs",
-    
-    tabPanel(
-      title = tagList("🧮 Single calculation"),
-      
-      sidebarLayout(
-        sidebarPanel(
-          width = 5,
-          
-          div(
-            class = "section-card env",
-            div(
-              class = "section-title",
-              span(class = "section-icon", "🌤️"),
-              div(
-                strong("Environmental conditions"),
-                tags$small("Temperature, humidity, radiation, wind, and clothing")
-              )
-            ),
-            
-            fluidRow(
-              column(
-                6,
-                numericInput("Ta", "🌡️ Air temperature, Ta (°C)", 25)
-              ),
-              column(
-                6,
-                numericInput("Rh", "💧 Relative humidity, Rh (%)", 50)
-              )
-            ),
-            
-            fluidRow(
-              column(
-                6,
-                numericInput("Tmrt", "☀️ Mean radiant temp., Tmrt (°C)", 30)
-              ),
-              column(
-                6,
-                numericInput("Ws", "🍃 Wind speed, Ws (m/s)", 0.5)
-              )
-            ),
-            
-            numericInput("clo", "👕 Clothing insulation, clo", 0.6)
-          ),
-          
-          div(
-            class = "section-card body",
-            div(
-              class = "section-title",
-              span(class = "section-icon", "🧍"),
-              div(
-                strong("Personal characteristics"),
-                tags$small("Age, sex, height, and weight")
-              )
-            ),
-            
-            fluidRow(
-              column(
-                6,
-                numericInput("Age", "🎂 Age (yr)", 30)
-              ),
-              column(
-                6,
-                selectInput("sex", "⚧ Sex", c("male", "female"))
-              )
-            ),
-            
-            fluidRow(
-              column(
-                6,
-                numericInput("Height", "📏 Height (m)", 1.75)
-              ),
-              column(
-                6,
-                numericInput("Weight", "⚖️ Weight (kg)", 70)
-              )
-            )
-          ),
-          
-          div(
-            class = "section-card activity",
-            div(
-              class = "section-title",
-              span(class = "section-icon", "🚶"),
-              div(
-                strong("Activity and posture"),
-                tags$small("Metabolic activity and body posture")
-              )
-            ),
-            
-            fluidRow(
-              column(
-                6,
-                numericInput("METs", "🏃 MET (met)", 1.2)
-              ),
-              column(
-                6,
-                selectInput(
-                  "bodyPosture",
-                  "🪑 Posture",
-                  c("standing", "sitting", "crouching")
-                )
-              )
-            ),
-            
-            actionButton(
-              "calc",
-              label = tagList(icon("calculator"), " Calculate COMFA-OA / CET"),
-              class = "btn-primary btn-lg calc-btn"
-            )
+threshold_table <- function(active_band = NA_integer_) {
+  tags$table(
+    class = "reference-table thresholds",
+    "aria-label" = "COMFA-OA thermal stress thresholds",
+    tags$thead(tags$tr(
+      tags$th(scope = "col", "Predicted TSV"),
+      tags$th(scope = "col", "Energy balance (W/m²)"),
+      tags$th(scope = "col", "Thermal stress")
+    )),
+    tags$tbody(lapply(seq_len(nrow(comfort_bands)), function(i) {
+      band <- comfort_bands[i, ]
+      current <- isTRUE(i == active_band)
+      tags$tr(
+        class = if (current) "current-band",
+        "aria-current" = if (current) "true",
+        tags$th(
+          scope = "row",
+          span(
+            class = "vote-cell",
+            span(class = paste("band-vote", band$tone), band$vote),
+            span(class = "band-sensation", band$sensation)
           )
         ),
-        
-        mainPanel(
-          width = 7,
-          
-          div(
-            class = "result-panel",
-            h3("📊 Result"),
-            uiOutput("result_cards")
-          ),
-          
-          div(
-            class = "info-box",
-            strong("ℹ️ Notes: "),
-            "COMFA_OA is in W/m². CET is in °C and is solved using the reference condition in the updated COMFA-OA function. ",
-            tags$a(
-              "View COMFA-OA reference condition",
-              href = "https://github.com/xiaoyu-li-666/COMFA-OA-model",
-              target = "_blank",
-              rel = "noopener noreferrer"
-            )
-          )
-        )
+        tags$td(class = "band-range", band$range),
+        tags$td(band$stress)
+      )
+    }))
+  )
+}
+
+cet_reference <- list(
+  "Air and mean radiant temperatures" = "Equal (Ta = Tmrt)",
+  "Relative humidity" = "50%",
+  "Wind speed" = "0.3 m/s (≈0.5 m/s at 10 m)",
+  "Age" = "65 years",
+  "Sex" = "Male",
+  "Height" = "1.75 m",
+  "Weight" = "75 kg",
+  "Metabolic rate" = "2.3 MET",
+  "Clothing insulation" = "0.9 clo",
+  "Posture" = "Standing"
+)
+
+metric_card <- function(label, value, unit, description, primary = FALSE) {
+  div(
+    class = paste("metric-card", if (primary) "energy-card" else "temperature-card"),
+    h3(label),
+    div(class = "metric-reading",
+        span(class = "metric-value", value), span(class = "metric-unit", unit)),
+    p(description)
+  )
+}
+
+ui <- fluidPage(
+  title = "COMFA-OA Calculator",
+  tags$head(tags$link(rel = "stylesheet", type = "text/css", href = "calculator.css")),
+  div(
+    class = "app-shell",
+    tags$header(
+      class = "app-header",
+      div(
+        class = "masthead",
+        span(class = "brand", span(class = "brand-mark", "aria-hidden" = "true"), "COMFA-OA"),
+        model_link("Model documentation")
+      ),
+      div(
+        class = "hero",
+        div(
+          class = "hero-copy",
+          h1("COMFA-OA Calculator"),
+          p("Estimate outdoor thermal comfort for older adults using energy balance and its equivalent temperature.")
+        ),
+        div(class = "hero-rings", "aria-hidden" = "true", span(), span(), span())
       )
     ),
-    
-    tabPanel(
-      title = tagList("📁 Batch CSV"),
-      
-      sidebarLayout(
-        sidebarPanel(
-          width = 4,
-          
+    tags$main(
+      tabsetPanel(
+        id = "main_tabs",
+        type = "tabs",
+        tabPanel(
+          "Single calculation",
           div(
-            class = "section-card batch",
+            class = "calculator-grid",
             div(
-              class = "section-title",
-              span(class = "section-icon", "📤"),
-              div(
-                strong("Upload input file"),
-                tags$small("CSV, TXT, TSV, XLSX, or XLS")
-              )
-            ),
-            
-            fileInput(
-              "csv",
-              "Choose your input file",
-              accept = c(".csv", ".txt", ".tsv", ".xlsx", ".xls")
-            ),
-            
-            div(
-              class = "button-stack",
-              downloadButton(
-                "download_example",
-                "⬇️ Download example input",
-                class = "btn btn-default"
+              class = "input-column",
+              input_section(
+                "Environmental conditions", "environment-heading", "environment",
+                numericInput("Ta", "Air temperature (°C)", 25, width = "100%"),
+                numericInput("Rh", "Relative humidity (%)", 50, width = "100%"),
+                numericInput("Tmrt", "Mean radiant temperature (°C)", 30, width = "100%"),
+                numericInput("Ws", "Wind speed (m/s)", 0.5, width = "100%"),
+                numericInput("clo", "Clothing insulation (clo)", 0.6, width = "100%")
+              ),
+              input_section(
+                "Personal characteristics", "personal-heading", "personal",
+                numericInput("Age", "Age (years)", 30, width = "100%"),
+                selectInput("sex", "Sex", c("Male" = "male", "Female" = "female"),
+                            width = "100%", selectize = FALSE),
+                numericInput("Height", "Height (m)", 1.75, width = "100%"),
+                numericInput("Weight", "Weight (kg)", 70, width = "100%")
+              ),
+              input_section(
+                "Activity and posture", "activity-heading", "activity",
+                numericInput("METs", "Metabolic rate (MET)", 1.2, width = "100%"),
+                selectInput(
+                  "bodyPosture", "Posture",
+                  c("Standing" = "standing", "Sitting" = "sitting", "Crouching" = "crouching"),
+                  width = "100%", selectize = FALSE
+                )
               ),
               actionButton(
-                "run_batch",
-                "🚀 Run COMFA-OA",
-                class = "btn btn-primary"
-              ),
-              downloadButton(
-                "download",
-                "📥 Download results",
-                class = "btn btn-success"
+                "calc", tagList("Calculate COMFA-OA / CET", span("aria-hidden" = "true", "→")),
+                class = "btn-primary calculate-button"
               )
-            )
-          ),
-          
-          div(
-            class = "section-card",
+            ),
             div(
-              class = "section-title",
-              span(class = "section-icon", "✅"),
-              div(
-                strong("Batch workflow"),
-                tags$small("Recommended steps")
+              class = "result-column",
+              tags$section(
+                class = "panel-card result-panel",
+                "aria-labelledby" = "results-heading",
+                h2(id = "results-heading", "Results"),
+                uiOutput("result_cards", "aria-live" = "polite")
+              ),
+              tags$section(
+                class = "panel-card reference-panel",
+                "aria-labelledby" = "reference-heading",
+                h2(id = "reference-heading", "Interpret your results"),
+                div(
+                  class = "reference-block",
+                  h3("COMFA-OA thermal stress thresholds"),
+                  p("Match the energy balance rounded to the nearest whole W/m². TSV is the predicted thermal sensation vote."),
+                  uiOutput("comfort_thresholds")
+                ),
+                tags$details(
+                  class = "cet-reference",
+                  open = NA,
+                  tags$summary("CET reference conditions"),
+                  p("CET is the air temperature that produces the same energy balance under these conditions."),
+                  tags$table(
+                    class = "reference-table cet-table",
+                    "aria-label" = "Standardized conditions for CET",
+                    tags$thead(tags$tr(tags$th(scope = "col", "Parameter"),
+                                       tags$th(scope = "col", "Reference value"))),
+                    tags$tbody(lapply(names(cet_reference), function(parameter) {
+                      tags$tr(tags$th(scope = "row", parameter), tags$td(cet_reference[[parameter]]))
+                    }))
+                  )
+                ),
+                model_link("View COMFA-OA reference condition", "#notes")
               )
-            ),
-            tags$ol(
-              class = "tips-list",
-              tags$li("Download the example input file."),
-              tags$li("Replace the example row with your own data."),
-              tags$li("Save as CSV if possible."),
-              tags$li("Upload the file and run COMFA-OA.")
-            ),
-            br(),
-            helpText(
-              HTML("XLSX is also supported if the <b>readxl</b> package is installed.")
             )
           )
         ),
-        
-        mainPanel(
-          width = 8,
+        tabPanel(
+          "Batch calculation",
           div(
-            class = "table-card",
-            h3("📋 Batch results"),
-            DTOutput("tbl")
+            class = "calculator-grid batch-grid",
+            tags$section(
+              class = "panel-card batch-input",
+              h2("Upload input file"),
+              p("Upload a CSV, TXT, TSV, XLSX, or XLS file."),
+              fileInput("csv", "Choose your input file",
+                        accept = c(".csv", ".txt", ".tsv", ".xlsx", ".xls"), width = "100%"),
+              div(
+                class = "batch-actions",
+                actionButton("run_batch", "Run COMFA-OA", class = "btn-primary"),
+                downloadButton("download_example", "Download example input", class = "btn-default")
+              )
+            ),
+            tags$section(
+              class = "panel-card batch-results",
+              div(
+                class = "batch-result-heading",
+                h2("Batch results"),
+                downloadButton("download", "Download results", class = "btn-default")
+              ),
+              DTOutput("tbl")
+            )
           )
         )
       )
@@ -904,70 +668,53 @@ server <- function(input, output, session) {
     comfa_oa_compute(single_df())
   })
   
-  output$result_cards <- renderUI({
-    
-    if (is.null(input$calc) || input$calc == 0) {
-      return(
-        div(
-          class = "placeholder-box",
-          "👈 Enter the input values on the left, then click ",
-          strong("Calculate COMFA-OA / CET"),
-          " to see the result."
-        )
-      )
-    }
-    
-    req(single_res())
+  single_result <- reactive({
     res <- single_res()
-    
-    comfa_val <- round(res$COMFA_OA, 2)
-    cet_val <- round(res$CET, 2)
-    
-    comfa_class <- ifelse(
-      is.na(comfa_val),
-      "neutral",
-      ifelse(
-        comfa_val > 50,
-        "hot",
-        ifelse(comfa_val < -50, "cold", "neutral")
-      )
-    )
-    
-    comfa_note <- ifelse(
-      is.na(comfa_val),
-      "Result not available.",
-      ifelse(
-        comfa_val > 50,
-        "Positive heat balance / warmer condition.",
-        ifelse(
-          comfa_val < -50,
-          "Negative heat balance / cooler condition.",
-          "Near neutral heat balance."
-        )
-      )
-    )
-    
-    tagList(
-      div(
-        class = "metric-grid",
-        
-        div(
-          class = paste("metric-box", comfa_class),
-          div(class = "metric-label", "🔥 COMFA-OA"),
-          div(class = "metric-value", paste0(comfa_val, " W/m²")),
-          div(class = "metric-note", comfa_note)
-        ),
-        
-        div(
-          class = "metric-box cet",
-          div(class = "metric-label", "🌡️ CET"),
-          div(class = "metric-value", paste0(cet_val, " °C")),
-          div(class = "metric-note", "Equivalent temperature under the reference condition.")
-        )
-      )
+    comfa_value <- round(res$COMFA_OA, 2)
+    list(
+      comfa_value = comfa_value,
+      cet_value = round(res$CET, 2),
+      band = if (is.finite(comfa_value)) {
+        findInterval(round(comfa_value), comfort_bands$minimum)
+      } else {
+        NA_integer_
+      }
     )
   })
-  
+
+  output$result_cards <- renderUI({
+    if (is.null(input$calc) || input$calc == 0) {
+      return(tagList(
+        div(
+          class = "metric-grid",
+          metric_card("COMFA-OA", "—", "W/m²", "Energy balance", primary = TRUE),
+          metric_card("CET", "—", "°C", "Equivalent temperature")
+        ),
+        p(class = "result-hint", "Select Calculate to see your results.")
+      ))
+    }
+
+    res <- single_result()
+    energy <- if (is.finite(res$comfa_value)) sprintf("%.2f", res$comfa_value) else "—"
+    temperature <- if (is.finite(res$cet_value)) sprintf("%.2f", res$cet_value) else "—"
+    stress <- if (is.na(res$band)) "Result unavailable" else comfort_bands$stress[res$band]
+    cet_note <- if (is.finite(res$cet_value)) "Equivalent temperature" else "Result unavailable"
+
+    div(
+      class = "metric-grid",
+      metric_card("COMFA-OA", energy, "W/m²", stress, primary = TRUE),
+      metric_card("CET", temperature, "°C", cet_note)
+    )
+  })
+
+  output$comfort_thresholds <- renderUI({
+    if (is.null(input$calc) || input$calc == 0) {
+      return(threshold_table())
+    }
+
+    threshold_table(single_result()$band)
+  })
+
   # Required input columns after cleaning
   canonical_names <- c(
     "Ta", "Rh", "clo", "Tmrt", "METs", "Age", "sex",
